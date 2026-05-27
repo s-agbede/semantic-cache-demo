@@ -1,0 +1,22 @@
+services:
+  app:
+    # Dev mode: live-reload backend code without rebuilding image on each edit.
+    command:
+      - uv
+      - run
+      - --no-sync
+      - uvicorn
+      - backend.app.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --reload
+      - --reload-dir
+      - /app/backend
+    volumes:
+      - ./backend:/app/backend
+      - ./sample_faqs.py:/app/sample_faqs.py
+      - ./hr_policies.md:/app/hr_policies.md
+      - ./hands-on-lab:/app/hands-on-lab
+      - ./WORKSHOP.md:/app/WORKSHOP.md

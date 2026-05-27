@@ -1,70 +1,72 @@
-# Semantic Cache Demo
+# HR Semantic Cache Demo
 
-Banking Basics semantic caching demo using FastAPI + React + OpenAI + RedisVL.
+Single-server HR chatbot demo with FastAPI (API/control plane) + React `/ui`, OpenAI, and RedisVL semantic caching.
 
-## What is included
-- FastAPI backend with endpoints:
-  - `POST /chat`
-  - `POST /session/new`
-  - `GET /metrics/session/{id}`
-  - `GET /metrics/cumulative`
-  - `GET /script/next`
-  - `GET /export`
-- React frontend (`frontend-react`):
-  - Chat UI with cache-vs-LLM source badges
-  - KPI dashboard (latency, cost, hits, misses, savings)
-  - Candidate buffer inspector and one-click candidate promotion
-  - Curated FAQ explorer and metadata-aware cache inspector
-- Legacy Streamlit frontend remains in `frontend/app.py`
-- Scripted 8-prompt Banking Basics runbook
-- Curated Banking Basics corpus in `data/faq_corpus.json`
-- Architecture slide source in `assets/architecture_slide.md`
-- Tests for cache scope and shadow-mode savings
+## Quickstart
+1. Create env file:
+   - `cp .env.example .env`
+   - Set `OPENAI_API_KEY` in `.env` (required).
+2. Start full stack in dev mode (hot-reload backend edits):
+   - `./workshop_up.sh`
+   - This command always runs `docker compose down` first, then `docker compose up --build`.
+   - If you want a different app port: `APP_PORT=8010 ./workshop_up.sh`
+3. Open:
+   - UI: `http://127.0.0.1:<APP_PORT>/ui`
+   - Root redirect: `http://127.0.0.1:<APP_PORT>/` -> `/ui`
+   - RedisInsight: `http://127.0.0.1:5540`
 
-## Run locally
-1. Install dependencies:
-   - `uv sync`
-2. Start backend:
-   - `uv run uvicorn backend.app.main:app --reload`
-3. Start React frontend in another terminal:
-   - `cd frontend-react`
-   - `cp .env.example .env` (optional)
-   - `npm install`
-   - `npm run dev`
-4. Open React URL (usually `http://127.0.0.1:5173`).
+Backend edit loop for workshop:
+- Start once with `./workshop_up.sh`
+- Edit `backend/*`
+- Refresh browser (uvicorn reload picks up changes automatically)
 
-### Legacy Streamlit (optional)
-- `uv run streamlit run frontend/app.py`
+## Runtime Flow
+- Curated FAQ entries are auto-seeded into semantic cache at startup.
+- Per request: semantic cache lookup -> LLM on miss -> optional writeback.
+- RAG is enabled by default (`ENABLE_HR_RAG=true`); `hr_policies.md` is chunked, embedded, and indexed in RedisVL. Miss-path retrieval uses RedisVL vector search before LLM generation.
 
-## Seed + warmup (CLI)
-- Seed synthetic policies:
-  - `uv run python backend/scripts/seed_policies.py`
-- Warm semantic cache:
-  - `uv run python backend/scripts/warm_cache.py`
+## API Endpoints
+- `POST /chat`
+- `POST /chat/stream` (SSE stream with live stage/tool activity + final response event)
+- `POST /session/new`
+- `GET /metrics/session/{session_id}`
+- `GET /metrics/cumulative`
+- `GET /export`
+- `POST /admin/cache/seed-faq`
+- `GET /admin/cache/status`
+- `POST /admin/cache/init`
+- `POST /admin/cache/add-entry`
+- `GET /admin/cache/entries`
+- `GET /admin/cache-threshold`
+- `POST /admin/cache-threshold`
+- `POST /admin/cache/similarity`
+- `GET /admin/cache/similarity/models`
+- `GET /admin/cache/live-writeback`
+- `POST /admin/cache/live-writeback`
+- `GET /admin/rag/status`
+- `POST /admin/rag/config`
+- `POST /admin/rag/reindex`
+- `POST /admin/workshop/reset?reseed=true`
 
-## Config
-Copy `.env.example` to `.env` and set values as needed.
+## Frontend Notes
+- React app lives in `frontend/`.
+- FastAPI serves built assets from `frontend/dist` under `/ui`.
+- If build assets are missing, `/ui` returns `503` with an explicit error message.
 
-- `OPENAI_API_KEY`: required for model calls.
-- `REDIS_URL`: Redis connection string. If RedisVL is unavailable, app falls back to in-memory semantic cache.
-- Pricing values are used for estimated USD cost metrics.
-- `LOG_LEVEL` controls backend logging verbosity.
+## RAG RedisVL Config
+- `HR_RAG_INDEX_NAME` (default: `hr-policies-rag`)
+- `HR_RAG_INDEX_PREFIX` (default: `hr_policies_rag`)
+- `HR_RAG_EMBEDDING_DIMS` (default: `1536` for `text-embedding-ada-002`)
+- `HR_RAG_MIN_SCORE` (default: `0.25`; suppresses low-relevance retrieved chunks in prompt context and live activity)
+- Rebuild chunk vectors anytime with `POST /admin/rag/reindex`.
 
-## Notes
-- `Semantic Caching OFF` runs in shadow mode: no cache serving, but potential savings are tracked.
-- Cache serving is global with profile-aware metadata filtering.
-- On cache miss, app calls LLM and writes a candidate record (not directly into curated cache).
-- Curated cache is seeded on backend startup and logged.
-- API admin endpoints:
-  - `POST /admin/seed-policies`
-  - `POST /admin/cache/seed-faq`
-  - `GET /admin/cache/entries`
-  - `GET /admin/candidates`
-  - `POST /admin/candidates/{id}/promote`
-  - `POST /admin/warm-cache`
-  - `GET /admin/warmup-status`
-  - `GET /admin/policies`
-  - `GET /admin/faqs`
-  - `GET /admin/query-responses`
-- Run tests with: `uv run pytest -q`
-# semantic-cache-demo
+## Validation
+- Full tests in container: `docker compose exec app uv run pytest -q`
+- Workshop tests in container: `docker compose exec app uv run pytest -q tests/workshop`
+
+## Workshop Material
+- Workshop guide index: `WORKSHOP.md`
+- Hands-on narrative path: `hands-on-lab/part-1-introduction.md`
+- Code walkthrough: `CODEBASE_GUIDE.md`
+- Generate starter TODO version: `python scripts/make_starter.py --output-dir ../semantic-cache-starter`
+- Generate student workshop folder (`workshop/starter`): `python scripts/make_workshop_folders.py`
